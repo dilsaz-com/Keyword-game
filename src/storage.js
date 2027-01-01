@@ -26,6 +26,17 @@ const finiteIn = (value, min, max) =>
 const safeString = (value, length = 160) =>
   typeof value === "string" && value.length <= length;
 const resultKey = /^(tr-q|tr-f|en-q):(tr|en):([1-9]|1[0-2])$/;
+const HISTORY_WORLDS = new Set([
+  "forest",
+  "ocean",
+  "space",
+  "neon",
+  "dinosaur",
+  "pirate",
+  "candy",
+  "magic",
+  "snow",
+]);
 
 function sanitizeMetric(value) {
   if (!record(value)) return null;
@@ -92,7 +103,7 @@ function sanitizeHistory(value, settings) {
     textLang: ["tr", "en"].includes(value.textLang)
       ? value.textLang
       : settings.textLang,
-    worldId: ["forest", "ocean", "space"].includes(value.worldId)
+    worldId: HISTORY_WORLDS.has(value.worldId)
       ? value.worldId
       : lessonId > 8
         ? "space"

@@ -14,6 +14,7 @@ import {
   saveData,
   sanitizeData,
 } from "./storage.js";
+import { FREE_PLAY_WORLDS, getFreePlayGame } from "./freePlay.js";
 
 test("accuracy thresholds use unrounded accuracy and WPM uses five characters", () => {
   assert.deepEqual(
@@ -74,6 +75,26 @@ test("curriculum has a complete progression and independent text language", () =
   assert.match(getLessons("tr-f", "en")[0].text, /^u i e a/);
   assert.match(getLessons("en-q", "tr")[4].text, /ışık/);
   assert.match(getLessons("tr-q", "en")[4].text, /ocean/);
+});
+
+test("six free-play worlds are unlocked games with complete bilingual typing runs", () => {
+  assert.deepEqual(
+    FREE_PLAY_WORLDS.map((world) => world.id),
+    ["neon", "dinosaur", "pirate", "candy", "magic", "snow"],
+  );
+  for (const world of FREE_PLAY_WORLDS) {
+    for (const language of ["tr", "en"]) {
+      const game = getFreePlayGame(world.id, language);
+      assert.equal(game.id, 0);
+      assert.equal(game.mode, "free-play");
+      assert.equal(game.worldId, world.id);
+      assert.ok(game.title.tr && game.title.en);
+      assert.ok(game.description.tr && game.description.en);
+      assert.ok(game.focus.tr && game.focus.en);
+      assert.ok(game.text.length > 150);
+    }
+  }
+  assert.equal(getFreePlayGame("missing", "tr"), null);
 });
 
 test("physical finger guidance handles Turkish I, F layout, space and shifted symbols", () => {
@@ -212,6 +233,29 @@ test("history keeps valid rewards without requiring them on older records", () =
       { ...entry, bestCombo: 14, gems: 9 },
       { ...entry, bestCombo: -1, gems: "bad" },
     ],
+  });
+
+  test("free-play history is retained without changing existing lesson progress", () => {
+    const original = defaultData();
+    original.settings.layout = "tr-f";
+    original.results["tr-f:tr:1"] = { stars: 3, wpm: 31, accuracy: 100 };
+    original.history = [
+      {
+        date: "2026-03-04",
+        wpm: 42,
+        accuracy: 98,
+        lessonId: 0,
+        worldId: "neon",
+        mode: "free-play",
+        title: "Neon Racing",
+      },
+    ];
+    const restored = sanitizeData(original);
+    assert.deepEqual(restored.results, original.results);
+    assert.equal(restored.history[0].worldId, "neon");
+    assert.equal(restored.history[0].mode, "free-play");
+    assert.equal(restored.history[0].title, "Neon Racing");
+    assert.equal(restored.settings.layout, "tr-f");
   });
   assert.equal(history.length, 3);
   assert.equal(history[0].bestCombo, undefined);
