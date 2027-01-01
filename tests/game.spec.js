@@ -265,3 +265,28 @@ test("desktop and mobile layouts fit their viewport", async ({ page }) => {
     ),
   ).toBe(true);
 });
+
+test.describe("mobile typing", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test("touch keyboard completes a lesson and saves progress", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Maceraya başla", exact: true }).tap();
+    const keyboard = page.locator(".touch-keyboard");
+    await expect(keyboard).toBeVisible();
+    for (const char of firstText) {
+      await keyboard.getByRole("button", { name: char === " " ? "Boşluk" : char, exact: true }).tap();
+    }
+    await expect(page.getByRole("heading", { name: "Harika bir adım daha!" })).toBeVisible();
+    expect((await readSave(page)).results["tr-q:tr:1"].accuracy).toBe(100);
+  });
+  test("native input advances exactly once and wrong input is counted", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Maceraya başla", exact: true }).tap();
+    await page.locator(".typing-input").tap();
+    await page.keyboard.insertText(firstText[0]);
+    await expect(page.locator(".type-text .typed")).toHaveCount(1);
+    await page.keyboard.insertText("z");
+    await expect(page.locator(".type-text .typed")).toHaveCount(1);
+    await expect(page.locator(".game-metrics > div").nth(1).locator("strong")).toHaveText("50%");
+  });
+});
