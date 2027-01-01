@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env*
+.playwright/
+test-results/
+artifacts/
+*.log
+deploy-payload.json
