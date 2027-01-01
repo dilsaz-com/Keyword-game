@@ -201,3 +201,22 @@ test("persistence survives reload and storage failures are contained", () => {
     else delete globalThis.localStorage;
   }
 });
+
+test("history keeps valid rewards without requiring them on older records", () => {
+  const date = "2026-01-01T09:00:00.000Z";
+  const entry = { date, wpm: 35, accuracy: 98 };
+  const { history } = sanitizeData({
+    ...defaultData(),
+    history: [
+      entry,
+      { ...entry, bestCombo: 14, gems: 9 },
+      { ...entry, bestCombo: -1, gems: "bad" },
+    ],
+  });
+  assert.equal(history.length, 3);
+  assert.equal(history[0].bestCombo, undefined);
+  assert.equal(history[1].bestCombo, 14);
+  assert.equal(history[1].gems, 9);
+  assert.equal(history[2].bestCombo, undefined);
+  assert.equal(history[2].gems, undefined);
+});

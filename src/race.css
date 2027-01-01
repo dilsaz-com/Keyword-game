@@ -1,0 +1,945 @@
+.scene-preview,
+.race-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.hero-shade {
+  background:
+    linear-gradient(
+      90deg,
+      #102923 1%,
+      #142e2bf7 18%,
+      #163536c7 39%,
+      #10262800 77%
+    ),
+    linear-gradient(0deg, #0a172777, transparent 40%);
+}
+.hero-content p {
+  max-width: 330px;
+}
+.hero-coordinate {
+  font-size: 10px;
+  color: white;
+  text-shadow: 0 1px 5px #102122;
+}
+.world-image .scene-preview {
+  transition: transform 0.4s;
+}
+.world-card:hover .scene-preview {
+  transform: scale(1.05);
+}
+.world-number {
+  color: white;
+  text-shadow: 0 1px 7px #183340;
+}
+.world-tag,
+.hero-label {
+  font-size: 10px;
+}
+.playing .sidebar,
+.playing .topbar {
+  display: none;
+}
+.playing .main-shell {
+  margin: 0;
+}
+.playing main {
+  max-width: unset;
+  padding: 0;
+}
+.playing {
+  background: #091412;
+}
+.playing .game-page {
+  --accent: #d9f886;
+  --hud: #091a20cf;
+  --keys: #263934;
+  --layer: #15251f;
+  --seam: #394d43;
+  --panel-width: 970px;
+  --edge: clamp(12px, 2.45vw, 40px);
+  --row: clamp(26px, 4.1dvh, 43px);
+  --gap: clamp(3px, 0.6dvh, 6px);
+  margin: auto;
+  max-width: 1680px;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: var(--visible-height, 100dvh);
+  position: relative;
+  overflow: auto;
+  background: linear-gradient(110deg, #182c25, #0b1716 65%);
+  isolation: isolate;
+}
+.game-page.theme-ocean {
+  --layer: #122639;
+  --accent: #72fbea;
+  --keys: #213d51;
+  --seam: #375767;
+  background: linear-gradient(120deg, #11293c, #061622);
+}
+.game-page.theme-space {
+  --layer: #211f3e;
+  --accent: #f3b1ff;
+  --keys: #332f50;
+  --seam: #564d71;
+  background: linear-gradient(120deg, #211e3c, #110f24);
+}
+.expanded .game-page {
+  max-width: none;
+  position: fixed;
+  width: 100%;
+  top: var(--visible-top, 0);
+  left: 0;
+  z-index: 1;
+  --panel-width: 1120px;
+}
+.course {
+  flex: 1 0 180px;
+  position: relative;
+  overflow: hidden;
+  background: #234643;
+}
+.course:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    #091e3099,
+    transparent 26%,
+    transparent 75%,
+    #05152566
+  );
+  pointer-events: none;
+}
+.race-tools,
+.race-score {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + clamp(10px, 2dvh, 26px));
+  left: max(var(--edge), env(safe-area-inset-left));
+  right: max(var(--edge), env(safe-area-inset-right));
+  z-index: 1;
+}
+.race-tools button,
+.race-score span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #fff;
+  background: var(--hud, #081b22cc);
+  border: 1px solid #fdffff45;
+  box-shadow: 0 3px 10px #09172720;
+  border-radius: 14px;
+}
+.race-tools button {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+.race-tools button:hover,
+.race-tools button:focus-visible {
+  background: #143a3b;
+}
+.race-title {
+  margin-right: auto;
+  margin-left: 5px;
+  color: #fff;
+  text-shadow: 0 2px 5px #08202ed4;
+  min-width: 0;
+}
+.race-title span,
+.race-title h1 {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.race-title span {
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  font-weight: 750;
+}
+.race-title h1 {
+  font: 800 clamp(19px, 2.5vw, 28px)/1.2 "Manrope Variable";
+  margin: 2px 0 0;
+  letter-spacing: -0.5px;
+}
+.race-score {
+  top: auto;
+  bottom: clamp(10px, 2dvh, 24px);
+  justify-content: space-between;
+  pointer-events: none;
+}
+.race-score span {
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 41px;
+  padding: 5px 14px;
+  color: #e3edf1;
+  font-variant-numeric: tabular-nums;
+}
+.race-score svg,
+.result-rewards svg {
+  color: #ff9958;
+  fill: #ff80282e;
+}
+.gem-count svg,
+.result-rewards span:first-child svg {
+  color: #ffe470;
+  fill: #ffcd2740;
+}
+.race-score b {
+  color: white;
+  font-size: 19px;
+}
+.race-score .boost {
+  border-color: #ffb570;
+  background: #5d310ff5;
+  box-shadow: 0 0 23px #ffb53560;
+}
+@keyframes pickup {
+  50% {
+    transform: scale(1.32);
+    color: #fff175;
+  }
+}
+.gem-count b {
+  animation: pickup 0.28s ease-out;
+}
+.race-panel {
+  width: min(100%, var(--panel-width));
+  align-self: center;
+  flex: none;
+  padding: 0 max(16px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.game-page .game-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  padding: clamp(7px, 1.25dvh, 14px) 0;
+}
+.game-page .game-metrics > div {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 5px;
+  border-color: var(--seam);
+}
+.game-page .game-metrics span,
+.game-page .game-metrics small {
+  color: #afbfbe;
+  font-size: 12px;
+}
+.game-page .game-metrics strong {
+  font: 750 18px "DM Sans Variable";
+  letter-spacing: 0;
+  color: white;
+  font-variant-numeric: tabular-nums;
+}
+.game-page .game-metrics small {
+  margin-left: 3px;
+}
+.game-page .typing-surface {
+  border: 1px solid var(--seam);
+  background: var(--layer);
+  border-radius: 15px;
+  padding: 10px 18px 0;
+}
+.game-page .typing-surface.wrong {
+  border-color: #ff896a;
+}
+.game-page .typing-status {
+  margin-bottom: 6px;
+  color: #b5c9c1;
+  font-size: 12px;
+  line-height: 1.25;
+  min-height: 15px;
+}
+.typing-status .live-dot {
+  background: var(--accent);
+}
+.wrong .typing-status {
+  color: #ffb28f;
+}
+.game-page .typing-input {
+  top: 37px;
+  height: calc(100% - 40px);
+  margin: 0;
+}
+.game-page .type-text {
+  font:
+    600 clamp(19px, min(2.12vw, 3.25dvh), 28px)/1.6 "DM Sans Variable",
+    sans-serif;
+  letter-spacing: 0.067em;
+  max-height: 3.2em;
+  min-height: 1.6em;
+  white-space: break-spaces;
+  word-break: break-word;
+  margin-bottom: 10px;
+  color: #9caeac;
+  scrollbar-width: none;
+}
+.game-page .typed {
+  color: #f1fffa;
+}
+.game-page .current {
+  border: 0;
+  background: var(--accent);
+  color: #122321;
+  box-shadow: 0 0 0 2px var(--accent);
+  border-radius: 3px;
+  animation: none;
+}
+.game-page .current.error {
+  background: #ff9069;
+  color: #39170c;
+  box-shadow: 0 0 0 2px #ff9069;
+}
+.game-page .typing-progress {
+  margin: 0 -18px;
+  background: var(--seam);
+  height: 4px;
+}
+.game-page .typing-progress i {
+  background: var(--accent);
+}
+.game-page .keyboard-wrap {
+  margin: 0 auto;
+  max-width: 840px;
+}
+.game-page .keyboard-caption,
+.game-page .finger-hint {
+  font-size: 12px;
+  color: #c3d5cf;
+}
+.game-page .keyboard-caption {
+  margin: clamp(6px, 1.1dvh, 13px) 0;
+}
+.game-page .finger-legend {
+  display: none;
+}
+.game-page .keyboard {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  box-shadow: none;
+}
+.game-page .key-row {
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+}
+.game-page .key-row:last-child {
+  margin: 0;
+}
+.game-page .key,
+.touch-row button {
+  background: linear-gradient(#ffffff08, transparent), var(--keys);
+  border: 1px solid var(--seam);
+  border-bottom: 3px solid #0c17193d;
+  box-shadow: 0 2px 0 #0004;
+  border-radius: 7px;
+  font-size: clamp(11px, 1.5dvh, 15px);
+  color: #f0f3f3;
+  height: var(--row);
+  min-width: 0;
+  padding: 0;
+  line-height: 1;
+}
+.game-page .control-key,
+.game-page .space-key {
+  font-size: 11px;
+  color: #bbcac8;
+}
+.game-page .key:not(.control-key):after {
+  opacity: 0.97;
+  bottom: 3px;
+  height: 2px;
+}
+.game-page .key-active,
+.game-page .shift-active,
+.touch-row button.expected {
+  background: var(--accent);
+  color: #132320;
+  border-color: var(--accent);
+  border-bottom-color: #0003;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--accent) 18%, transparent);
+  font-weight: 850;
+}
+.game-page .key-active:after {
+  display: none;
+}
+.touch-keyboard {
+  display: grid;
+  gap: 6px;
+  margin: 15px auto 0;
+  max-width: 800px;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.touch-row {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.touch-row button {
+  flex: 1;
+  height: clamp(44px, 6.45dvh, 60px);
+  font-size: 18px;
+  touch-action: manipulation;
+}
+.touch-row button[aria-pressed="true"]:not(.expected) {
+  background: #56716b;
+}
+.touch-row button:active {
+  background: #fff;
+  color: #15241e;
+}
+.touch-controls button {
+  font-size: 14px;
+}
+.touch-controls button:first-child {
+  font-size: 22px;
+}
+.touch-controls .touch-space {
+  flex: 4;
+}
+.native-toggle {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 650;
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 4px;
+  min-height: 32px;
+}
+.native-keys {
+  top: var(--visible-top, 0);
+  position: fixed !important;
+  left: 0;
+  width: 100%;
+}
+.native-keys .course {
+  flex-basis: 118px;
+}
+.result-screen {
+  justify-content: flex-end;
+  left: auto;
+  right: 20px;
+}
+.playing .result-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  background: #101c19;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+}
+.result-art {
+  height: 70%;
+  opacity: 0.5;
+}
+.result-content {
+  width: min(100%, 640px);
+}
+.result-rewards {
+  margin: 20px 0;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  color: white;
+  font-weight: 600;
+  font-size: 14px;
+}
+.result-rewards span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-width: 760px) {
+  .hero-shade {
+    background:
+      linear-gradient(90deg, #0d2522ee, #11292098 55%, transparent),
+      linear-gradient(0deg, #0c252785, transparent 75%);
+  }
+  .hero-card .hero-coordinate {
+    font-size: 8px;
+  }
+  .hero-content .hero-label,
+  .world-tag {
+    font-size: 8px;
+  }
+  .race-tools {
+    gap: 6px;
+  }
+  .race-tools button {
+    height: 40px;
+    width: 40px;
+    border-radius: 13px;
+  }
+  .race-title {
+    margin-left: 2px;
+  }
+  .race-title span {
+    font-size: 10px;
+    letter-spacing: 0.5px;
+  }
+  .race-title h1 {
+    font-size: 18px;
+  }
+  .race-score span {
+    font-size: 12px;
+    min-height: 32px;
+    padding: 4px 10px;
+    gap: 5px;
+    border-radius: 11px;
+  }
+  .race-score svg {
+    width: 16px;
+  }
+  .race-score b {
+    font-size: 16px;
+  }
+  .race-panel {
+    padding-left: max(7px, env(safe-area-inset-left));
+    padding-right: max(7px, env(safe-area-inset-right));
+  }
+  .game-page .game-metrics > div {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .game-page .game-metrics strong {
+    font-size: 16px;
+  }
+  .game-page .game-metrics span,
+  .game-page .game-metrics small {
+    font-size: 10px;
+  }
+  .game-page .typing-surface {
+    padding: 4px 11px 0;
+    border-radius: 12px;
+  }
+  .game-page .typing-status {
+    font-size: 11px;
+    margin-bottom: 3px;
+    min-height: 26px;
+  }
+  .typing-status .live-dot {
+    display: none;
+  }
+  .game-page .type-text {
+    font-size: clamp(18px, 5.4vw, 23px);
+    margin-bottom: 6px;
+  }
+  .game-page .typing-progress {
+    margin: 0 -11px;
+  }
+  .touch-keyboard {
+    margin-top: 12px;
+  }
+  .touch-row {
+    gap: 3px;
+  }
+  .touch-row button {
+    border-radius: 6px;
+  }
+  .native-toggle {
+    font-size: 10px;
+    padding-right: 0;
+  }
+  .game-page .key {
+    font-size: 9px;
+  }
+  .game-page .key-row {
+    gap: 2px;
+  }
+  .game-page .control-key {
+    font-size: 7px;
+  }
+  .game-page .keyboard-caption,
+  .game-page .finger-hint {
+    font-size: 10px;
+  }
+  .playing .result-content {
+    padding: 65px 15px 25px;
+  }
+}
+@media (max-height: 680px) {
+  .race-panel {
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .game-page .game-metrics {
+    padding: 5px 0;
+  }
+  .game-page .type-text {
+    font-size: 18px;
+    max-height: 1.6em;
+    margin-bottom: 6px;
+  }
+  .game-page .keyboard-caption {
+    margin: 5px 0;
+  }
+  .touch-keyboard {
+    gap: 4px;
+    margin-top: 7px;
+  }
+  .playing .course {
+    flex-basis: 124px;
+  }
+  .race-title h1 {
+    font-size: 17px;
+  }
+  .race-score {
+    bottom: 7px;
+  }
+  .race-score span {
+    min-height: 31px;
+    font-size: 12px;
+    padding: 3px 8px;
+  }
+  .race-score b {
+    font-size: 14px;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .playing .game-page {
+    display: grid;
+    grid-template-columns: minmax(0, 39%) minmax(0, 61%);
+    align-items: stretch;
+  }
+  .playing.expanded .game-page {
+    grid-template-columns: minmax(0, 42%) minmax(0, 58%);
+  }
+  .course {
+    min-height: 100%;
+    --edge: 7px;
+  }
+  .race-tools {
+    gap: 4px;
+    top: max(env(safe-area-inset-top), 6px);
+  }
+  .race-tools button {
+    width: 35px;
+    height: 35px;
+    border-radius: 10px;
+  }
+  .race-title span {
+    display: none;
+  }
+  .race-title h1 {
+    font-size: 14px;
+  }
+  .race-score {
+    gap: 3px;
+  }
+  .race-score span {
+    font-size: 10px;
+    gap: 3px;
+  }
+  .race-score svg {
+    width: 13px;
+  }
+  .race-panel {
+    padding: 3px max(6px, env(safe-area-inset-right))
+      max(5px, env(safe-area-inset-bottom)) 6px;
+    min-width: 0;
+  }
+  .game-page .game-metrics > div {
+    gap: 2px;
+    flex-direction: row;
+  }
+  .game-page .game-metrics span {
+    font-size: 9px;
+  }
+  .game-page .game-metrics strong {
+    font-size: 13px;
+  }
+  .game-page .game-metrics small {
+    font-size: 9px;
+  }
+  .game-page .game-metrics > div:last-child span {
+    display: none;
+  }
+  .game-page .typing-surface {
+    padding: 2px 8px 0;
+  }
+  .game-page .typing-status {
+    font-size: 10px;
+    margin: 0;
+    min-height: 19px;
+  }
+  .native-toggle {
+    min-height: 25px;
+    padding: 1px;
+    font-size: 10px;
+  }
+  .touch-row button {
+    height: clamp(29px, 11dvh, 46px);
+    font-size: 16px;
+  }
+  .touch-row {
+    gap: 3px;
+  }
+  .game-page .key {
+    font-size: 8px;
+  }
+  .game-page .control-key {
+    font-size: 7px;
+  }
+  .game-page .key-row {
+    gap: 2px;
+  }
+  .game-page .keyboard-caption {
+    margin: 4px 0;
+  }
+}
+@media (max-width: 380px) {
+  .game-page .game-metrics span {
+    font-size: 9px;
+  }
+  .touch-row {
+    gap: 2px;
+  }
+  .touch-row button {
+    font-size: 16px;
+  }
+  .race-title h1 {
+    font-size: 16px;
+  }
+  .race-title span {
+    font-size: 9px;
+  }
+  .race-title {
+    margin-left: 0;
+  }
+  .race-tools {
+    gap: 4px;
+  }
+  .native-toggle {
+    font-size: 0;
+    gap: 0;
+    padding: 5px;
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .expanded .game-page .game-metrics > div {
+    flex-direction: row;
+    gap: 4px;
+  }
+  .expanded .game-page .game-metrics > div:last-child span {
+    display: none;
+  }
+}
+
+.game-page .typing-status {
+  position: relative;
+  z-index: 3;
+}
+.game-page .typing-status > span:not(.live-dot) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.game-page .typing-status .native-toggle {
+  flex-shrink: 0;
+}
+@media (min-width: 761px) {
+  .game-page .typing-status:has(.native-toggle) {
+    margin-top: -7px;
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 760px) {
+  .app-shell:not(.playing) .sidebar {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    flex-direction: row;
+    justify-content: space-evenly;
+    width: 100%;
+    padding: 7px max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    border: 0;
+    border-top: 1px solid #394139;
+  }
+  .sidebar .brand,
+  .sidebar .nav-button.selected:before,
+  .sidebar .nav-button[aria-label]:hover:after {
+    display: none;
+  }
+  .sidebar nav {
+    flex-direction: row;
+    gap: 0;
+    margin: 0;
+    width: 80%;
+  }
+  .sidebar .nav-button {
+    width: 25%;
+    height: 45px;
+  }
+  .sidebar .nav-button svg {
+    width: 21px;
+    height: 21px;
+  }
+  .sidebar-bottom {
+    margin: 0;
+    width: 20%;
+  }
+  .sidebar-bottom .nav-button {
+    width: 100%;
+  }
+  .app-shell:not(.playing) .main-shell {
+    margin: 0;
+    padding-bottom: calc(66px + env(safe-area-inset-bottom));
+  }
+  .topbar {
+    height: calc(62px + env(safe-area-inset-top));
+    padding: env(safe-area-inset-top) 14px 0;
+  }
+  .breadcrumb {
+    font-size: 0;
+    gap: 0;
+  }
+  .breadcrumb > span {
+    display: block;
+    color: var(--lime);
+    font: 850 17px "Manrope Variable";
+    letter-spacing: 1px;
+  }
+  .topbar-actions {
+    gap: 10px;
+  }
+  .topbar-actions .language-switch button {
+    font-size: 12px;
+    padding: 8px 10px;
+  }
+  .topbar-actions .music-button {
+    width: 38px;
+    height: 38px;
+  }
+  .welcome-heading h1,
+  .section-heading h2 {
+    font-size: 20px;
+  }
+  .welcome-heading .welcome-eyebrow {
+    font-size: 9px;
+    margin-bottom: 6px;
+  }
+  .hero-content p {
+    font-size: 12px;
+    color: #e5f0de;
+    max-width: 77%;
+    line-height: 1.5;
+    text-shadow: 0 1px 3px #0c2b20;
+  }
+  .hero-content p br {
+    display: none;
+  }
+  .hero-content h2 {
+    font-size: clamp(27px, 8vw, 38px);
+  }
+  .hero-card .hero-content .button {
+    font-size: 12px;
+    height: 45px;
+    padding: 0 14px;
+  }
+  .hero-note {
+    font-size: 9px;
+    color: #efffe5;
+  }
+  .world-title h3 {
+    font-size: 15px;
+  }
+  .world-info > p,
+  .section-heading p,
+  .tip-strip p {
+    font-size: 11px;
+    line-height: 1.5;
+    max-width: none;
+  }
+  .world-footer > span,
+  .section-heading .muted-label {
+    font-size: 9px;
+  }
+  .world-tag {
+    font-size: 8px;
+  }
+  .world-number {
+    font-size: 18px;
+  }
+  .world-info {
+    min-width: 0;
+  }
+  .world-modal h2 {
+    font-size: 22px;
+  }
+  .lesson-item-text strong {
+    font-size: 14px;
+  }
+  .lesson-item-text small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 370px) {
+  .hero-card .hero-content {
+    padding: 22px 14px;
+  }
+  .section-heading .muted-label {
+    display: none;
+  }
+  .world-title h3 {
+    font-size: 13px;
+  }
+  .hero-content p {
+    font-size: 11px;
+    max-width: 80%;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  .race-panel .typing-input {
+    top: 27px;
+    height: calc(100% - 31px);
+  }
+  .race-panel .typing-status:has(.native-toggle) {
+    margin-top: 0;
+  }
+  .game-page.native-keys .course {
+    min-height: 118px;
+  }
+}
+@media (max-height: 360px) and (max-width: 660px) {
+  .touch-row button {
+    height: 30px;
+  }
+  .game-page .game-metrics span {
+    display: none;
+  }
+  .game-page .typing-status {
+    font-size: 9px;
+  }
+  .game-page .native-toggle {
+    font-size: 0;
+  }
+  .game-page .race-title h1 {
+    font-size: 12px;
+  }
+}

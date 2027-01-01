@@ -26,7 +26,9 @@ import {
   Orbit,
   Download,
   Upload,
-  Flag,
+  Maximize,
+  Minimize,
+  Gem,
   Clock3,
   Target,
   Zap,
@@ -34,6 +36,9 @@ import {
   Music2,
   ExternalLink,
 } from "lucide-react";
+import Scene from "./scene/Scene.jsx";
+import { EVERY } from "./scene/view.js";
+import { useFullScreen } from "./useFullScreen.js";
 import WorldArt from "./Art.jsx";
 import { COPY } from "./copy.js";
 import {
@@ -213,35 +218,144 @@ function VirtualKeyboard({ layout, expected, t }) {
   );
 }
 
-function TouchKeyboard({ layout, lang, onType }) {
+const KeyboardGuide = React.memo(VirtualKeyboard);
+
+function TouchKeyboard({ layout, lang, onType, expected, t }) {
   const [shift, setShift] = useState(false);
   const [symbols, setSymbols] = useState(false);
-  const tr = lang === "tr";
-  const rows = symbols
-    ? [Array.from("1234567890"), Array.from("!?.,:;-'"), Array.from('"/@#%&()'), Array.from("çğıiöşü")]
-    : KEYBOARDS[layout].slice(1);
+  const letters = KEYBOARDS[layout].slice(1);
+  const extras = [
+    Array.from("1234567890"),
+    Array.from("!?.,:;-'"),
+    Array.from('"/@#%&()'),
+    Array.from("çğıiöşü"),
+  ];
+  const rows = symbols ? extras : letters;
+  const shiftLayout = lang === "tr" ? "tr-q" : "en-q";
+  const label = (c) => (shift ? upper(c, shiftLayout) : c);
+  const base = lower(expected || "", shiftLayout);
+  const needsSwitch = base !== " " && !rows.some((row) => row.includes(base));
   const press = (char) => {
-    onType(shift ? upper(char, lang === "tr" ? "tr-q" : layout) : char);
+    onType(char);
     setShift(false);
   };
   return (
-    <div className="touch-keyboard" aria-label={tr ? "Dokunmatik klavye" : "Touch keyboard"} onPointerDown={(e) => e.preventDefault()}>
+    <div
+      className="touch-keyboard"
+      role="group"
+      aria-label={t.touchKeys}
+      onPointerDown={(e) => e.preventDefault()}
+    >
       {rows.map((row, i) => (
         <div className="touch-row" key={i}>
-          {row.map((char) => <button type="button" key={char} onClick={() => press(char)}>{shift ? upper(char, lang === "tr" ? "tr-q" : layout) : char}</button>)}
+          {row.map((char) => (
+            <button
+              type="button"
+              key={char}
+              className={label(char) === expected ? "expected" : ""}
+              onClick={() => press(label(char))}
+            >
+              {label(char)}
+            </button>
+          ))}
         </div>
       ))}
       <div className="touch-row touch-controls">
-        <button type="button" aria-pressed={shift} onClick={() => setShift(!shift)}>⇧</button>
-        <button type="button" aria-pressed={symbols} onClick={() => setSymbols(!symbols)}>{symbols ? "ABC" : "123"}</button>
-        <button type="button" className="touch-space" onClick={() => press(" ")}>{tr ? "Boşluk" : "Space"}</button>
+        <button
+          type="button"
+          aria-label="Shift"
+          className={!needsSwitch && label(base) !== expected ? "expected" : ""}
+          aria-pressed={shift}
+          onClick={() => setShift(!shift)}
+        >
+          ⇧
+        </button>
+        <button
+          type="button"
+          className={needsSwitch ? "expected" : ""}
+          aria-pressed={symbols}
+          onClick={() => setSymbols(!symbols)}
+        >
+          {symbols ? "ABC" : "123"}
+        </button>
+        <button
+          type="button"
+          className={`touch-space ${expected === " " ? "expected" : ""}`}
+          onClick={() => press(" ")}
+        >
+          {t.space}
+        </button>
       </div>
     </div>
   );
 }
 
-function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
+function ScreenButton({ screen, t, afterClick }) {
+  const label = screen.mode ? t.exitScreen : t.enterScreen;
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={!!screen.mode}
+      onClick={() => {
+        screen.toggle();
+        afterClick?.();
+      }}
+    >
+      {screen.mode ? <Minimize size={19} /> : <Maximize size={19} />}
+    </button>
+  );
+}
+
+// Keep already typed and upcoming chunks stable even for long custom texts.
+const TextChunk = React.memo(function TextChunk({
+  chars,
+  index,
+  error,
+  current,
+}) {
+  return chars.map((char, i) => (
+    <span
+      ref={i === index ? current : null}
+      key={i}
+      className={
+        i < index
+          ? "typed"
+          : i === index
+            ? `current ${error ? "error" : ""}`
+            : "pending"
+      }
+    >
+      {char === " " && i === index ? "␣" : char}
+    </span>
+  ));
+});
+
+const CHUNK_SIZE = 48;
+function keepKeyVisible(key) {
+  if (!key) return;
+  const box = key.parentElement;
+  if (
+    key.offsetTop < box.scrollTop ||
+    key.offsetTop + key.offsetHeight > box.scrollTop + box.clientHeight
+  )
+    box.scrollTop = key.offsetTop - 4;
+}
+
+function TypingGame({
+  lesson,
+  settings,
+  t,
+  onComplete,
+  onExit,
+  audioUnlock,
+  screen,
+  toggleMusic,
+}) {
   const [cursor, setCursor] = useState(0),
+    [combo, setCombo] = useState(0),
+    [native, setNative] = useState(false),
     [attempts, setAttempts] = useState(0),
     [elapsed, setElapsed] = useState(0),
     [paused, setPaused] = useState(false),
@@ -251,6 +365,8 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
   const input = useRef(null),
     state = useRef({
       cursor: 0,
+      combo: 0,
+      best: 0,
       attempts: 0,
       start: null,
       accum: 0,
@@ -259,9 +375,42 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
     }),
     flash = useRef(null),
     current = useRef(null);
-  const touch = useRef(window.matchMedia("(any-pointer: coarse)").matches).current;
+  const [touch] = useState(() => matchMedia("(any-pointer: coarse)").matches);
   const composing = useRef(false);
-  const text = Array.from(lesson.text);
+  const text = React.useMemo(() => Array.from(lesson.text), [lesson.text]);
+  const chunks = React.useMemo(
+    () =>
+      Array.from({ length: Math.ceil(text.length / CHUNK_SIZE) }, (_, i) =>
+        text.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE),
+      ),
+    [text],
+  );
+  const area = useRef(null);
+  const focusKeys = () => {
+    if (!touch || native) input.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!touch || !viewport) return;
+    function fit() {
+      if (viewport.scale !== 1) return;
+      area.current?.style.setProperty(
+        "--visible-height",
+        viewport.height + "px",
+      );
+      area.current?.style.setProperty(
+        "--visible-top",
+        viewport.offsetTop + "px",
+      );
+    }
+    fit();
+    viewport.addEventListener("resize", fit);
+    viewport.addEventListener("scroll", fit);
+    return () => {
+      viewport.removeEventListener("resize", fit);
+      viewport.removeEventListener("scroll", fit);
+    };
+  }, [touch]);
   const elapsedNow = () =>
     state.current.accum +
     (state.current.start === null
@@ -269,6 +418,10 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
       : performance.now() - state.current.start);
   function pause() {
     if (state.current.finished || state.current.paused) return;
+    if (touch) {
+      input.current?.blur();
+      setNative(false);
+    }
     state.current.accum = elapsedNow();
     state.current.start = null;
     state.current.paused = true;
@@ -282,7 +435,7 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
       state.current.start = performance.now();
     setPaused(false);
     audioUnlock();
-    if (!touch) setTimeout(() => input.current?.focus(), 0);
+    if (!touch) input.current?.focus({ preventScroll: true });
   }
   function typeChar(char) {
     const s = state.current;
@@ -292,6 +445,9 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
     setAttempts(s.attempts);
     if (char === text[s.cursor]) {
       s.cursor++;
+      s.combo++;
+      s.best = Math.max(s.best, s.combo);
+      setCombo(s.combo);
       setCursor(s.cursor);
       setError(false);
       if (s.cursor === text.length) {
@@ -305,20 +461,24 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
           }),
           duration,
           characters: text.length,
+          bestCombo: s.best,
+          gems: Math.floor(text.length / EVERY),
         });
       }
     } else {
+      s.combo = 0;
+      setCombo(0);
       setError(true);
       clearTimeout(flash.current);
       flash.current = setTimeout(() => setError(false), 250);
     }
   }
   useEffect(() => {
-    if (!touch) input.current?.focus();
+    focusKeys();
     const tick = setInterval(() => {
       if (!state.current.finished && !state.current.paused)
-        setElapsed(elapsedNow());
-    }, 200);
+        setElapsed(Math.floor(elapsedNow() / 1000) * 1000);
+    }, 250);
     const hidden = () => {
       if (document.hidden) pause();
     };
@@ -329,22 +489,32 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
       document.removeEventListener("visibilitychange", hidden);
     };
   }, []);
+  React.useLayoutEffect(
+    () => keepKeyVisible(current.current),
+    [cursor, native, screen.mode],
+  );
   useEffect(() => {
-    current.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [cursor]);
+    const observer = new ResizeObserver(() => keepKeyVisible(current.current));
+    observer.observe(current.current.parentElement);
+    return () => observer.disconnect();
+  }, []);
   const live = scoreResult({
     correct: cursor,
     attempts,
     elapsedMs: Math.max(1000, elapsed),
   });
   function handleKey(e) {
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !screen.mode) {
       e.preventDefault();
       pause();
       return;
     }
     if (e.getModifierState) setCaps(e.getModifierState("CapsLock"));
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (
+      (e.ctrlKey || e.metaKey || e.altKey) &&
+      !e.getModifierState?.("AltGraph")
+    )
+      return;
     if (e.isComposing || composing.current || e.keyCode === 229) return;
     if (e.key === "Backspace") {
       e.preventDefault();
@@ -355,164 +525,236 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
       typeChar(e.key);
     }
   }
+  // Touchscreen laptops can switch from tapping to physical keys mid-run.
+  useEffect(() => {
+    if (!touch) return;
+    function hardware(event) {
+      if (event.target !== document.body || state.current.paused) return;
+      handleKey(event);
+    }
+    window.addEventListener("keydown", hardware);
+    return () => window.removeEventListener("keydown", hardware);
+  });
+  const gems = Math.floor(cursor / EVERY);
+  const worldName = WORLDS.find((w) => w.id === lesson.worldId)?.name[
+    settings.uiLang
+  ];
   return (
-    <div className={`game-page theme-${lesson.worldId}`}>
-      <div className="page-topline">
-        <button
-          className="text-button"
-          onClick={() => {
-            pause();
-            setLeave(true);
-          }}
-        >
-          <ArrowLeft size={17} />
-          {t.back}
-        </button>
-        <span className="eyebrow">
-          {lesson.id
-            ? `${t.lesson} ${String(lesson.id).padStart(2, "0")}`
-            : t.freeLabel}
-        </span>
-        <button
-          className="icon-button"
-          title={t.pause}
-          aria-label={t.pause}
-          onClick={pause}
-        >
-          <Pause size={18} />
-        </button>
-      </div>
-      <div className="game-title">
-        <span className="eyebrow">
-          {lesson.id
-            ? WORLDS.find((w) => w.id === lesson.worldId)?.name[settings.uiLang]
-            : t.freeLabel}
-        </span>
-        <h1>{lesson.title[settings.uiLang]}</h1>
-        <p>{lesson.description[settings.uiLang]}</p>
-      </div>
-      <div className="journey-scene">
-        <WorldArt world={lesson.worldId} id="game-journey" />
-        <div className="journey-rail">
-          <i style={{ width: `${(cursor / text.length) * 100}%` }} />
-          <span
-            className="traveller"
-            style={{ left: `${(cursor / text.length) * 100}%` }}
+    <div
+      ref={area}
+      className={`game-page theme-${lesson.worldId} ${native ? "native-keys" : ""}`}
+    >
+      <section className="course" aria-label={worldName}>
+        <Scene
+          world={lesson.worldId}
+          cursor={cursor}
+          total={text.length}
+          combo={combo}
+          paused={paused}
+        />
+        <div className="race-tools" onMouseDown={(e) => e.preventDefault()}>
+          <button
+            type="button"
+            aria-label={t.back}
+            title={t.back}
+            onClick={() => {
+              pause();
+              setLeave(true);
+            }}
           >
-            <span className="traveller-key">K</span>
-            <i />
+            <ArrowLeft size={20} />
+          </button>
+          <div className="race-title">
+            <span>
+              {lesson.id
+                ? `${worldName}  ·  ${String(lesson.id).padStart(2, "0")}`
+                : t.freeLabel}
+            </span>
+            <h1>{lesson.title[settings.uiLang]}</h1>
+          </div>
+          <button
+            type="button"
+            aria-label={settings.music ? t.musicOn : t.musicOff}
+            onClick={() => {
+              toggleMusic();
+              focusKeys();
+            }}
+          >
+            {settings.music ? <Volume2 size={19} /> : <VolumeX size={19} />}
+          </button>
+          <ScreenButton screen={screen} t={t} afterClick={focusKeys} />
+          <button
+            type="button"
+            aria-label={t.pause}
+            title={t.pause}
+            onClick={pause}
+          >
+            <Pause size={19} />
+          </button>
+        </div>
+        <div className="race-score">
+          <span className="gem-count" title={t.gems}>
+            <Gem size={19} />
+            <b key={gems}>{gems}</b> / {Math.floor(text.length / EVERY)}
+          </span>
+          <span className={combo >= 10 ? "boost" : ""}>
+            <Flame size={19} />
+            {t.combo} <b>{combo}</b>
           </span>
         </div>
-        <Flag className="journey-flag" size={24} />
-        <div className="journey-milestones">
-          <span>0%</span>
-          <span>25%</span>
-          <span>50%</span>
-          <span>75%</span>
-          <span>100%</span>
+      </section>
+      <div className="race-panel">
+        <div className="game-metrics">
+          <div>
+            <span>{t.speed}</span>
+            <strong>
+              {live.wpm}
+              <small>{t.wpm}</small>
+            </strong>
+          </div>
+          <div>
+            <span>{t.accuracy}</span>
+            <strong>
+              {attempts ? live.accuracy : 100}
+              <small>%</small>
+            </strong>
+          </div>
+          <div>
+            <span>{t.time}</span>
+            <strong>{secondsLabel(elapsed)}</strong>
+          </div>
+          <div>
+            <span>{t.completed}</span>
+            <strong>
+              {Math.round((cursor / text.length) * 100)}
+              <small>%</small>
+            </strong>
+          </div>
         </div>
-      </div>
-      <div className="game-metrics">
-        <div>
-          <span>{t.speed}</span>
-          <strong>
-            {live.wpm}
-            <small>{t.wpm}</small>
-          </strong>
-        </div>
-        <div>
-          <span>{t.accuracy}</span>
-          <strong>
-            {attempts ? live.accuracy : 100}
-            <small>%</small>
-          </strong>
-        </div>
-        <div>
-          <span>{t.time}</span>
-          <strong>{secondsLabel(elapsed)}</strong>
-        </div>
-        <div>
-          <span>{t.completed}</span>
-          <strong>
-            {Math.round((cursor / text.length) * 100)}
-            <small>%</small>
-          </strong>
-        </div>
-      </div>
-      <div
-        className={`typing-surface ${error ? "wrong" : ""}`}
-        onClick={() => input.current?.focus()}
-      >
-        <div className="typing-status">
-          <span className="live-dot" />
-          {attempts ? t.typingHint : t.ready}
-          {caps && <span className="caps-alert">{t.caps}</span>}
-        </div>
-        <div className="type-text" aria-hidden="true">
-          {Array.from(text).map((char, i) => (
-            <span
-              ref={i === cursor ? current : null}
-              key={i}
-              className={
-                i < cursor
-                  ? "typed"
-                  : i === cursor
-                    ? `current ${error ? "error" : ""}`
-                    : "pending"
-              }
-            >
-              {char === " " && i === cursor ? "␣" : char}
+        <div
+          className={`typing-surface ${error ? "wrong" : ""}`}
+          onClick={() => input.current?.focus()}
+        >
+          <div className="typing-status">
+            <span className="live-dot" />
+            <span>
+              {error
+                ? t.tryKey
+                : attempts
+                  ? lesson.description[settings.uiLang]
+                  : t.collect}
             </span>
-          ))}
+            {touch && (
+              <button
+                type="button"
+                className="native-toggle"
+                onMouseDown={(e) => e.preventDefault()}
+                aria-pressed={native}
+                aria-label={native ? t.touchKeys : t.nativeKeys}
+                title={native ? t.touchKeys : t.nativeKeys}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (native) {
+                    input.current?.blur();
+                    setNative(false);
+                  } else input.current?.focus();
+                }}
+              >
+                <Keyboard size={17} />
+                {native ? t.touchKeys : t.nativeKeys}
+              </button>
+            )}
+            {caps && <span className="caps-alert">{t.caps}</span>}
+          </div>
+          <div className="type-text" aria-hidden="true">
+            {chunks.map((chars, i) => (
+              <TextChunk
+                key={i}
+                chars={chars}
+                current={current}
+                index={Math.min(
+                  chars.length,
+                  Math.max(-1, cursor - i * CHUNK_SIZE),
+                )}
+                error={error && i === Math.floor(cursor / CHUNK_SIZE)}
+              />
+            ))}
+          </div>
+          <textarea
+            ref={input}
+            className="typing-input"
+            aria-label={t.ready}
+            aria-description={text.slice(cursor, cursor + 30).join("")}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            inputMode="text"
+            spellCheck={false}
+            onKeyDown={handleKey}
+            onPaste={(e) => e.preventDefault()}
+            onDrop={(e) => e.preventDefault()}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={(e) => {
+              composing.current = false;
+              for (const c of (e.data || e.target.value).normalize("NFC"))
+                typeChar(c);
+              e.target.value = "";
+            }}
+            onChange={(e) => {
+              if (composing.current || e.nativeEvent.isComposing) return;
+              const value = e.target.value;
+              e.target.value = "";
+              if (
+                [
+                  "insertFromPaste",
+                  "insertFromDrop",
+                  "insertReplacementText",
+                ].includes(e.nativeEvent.inputType)
+              )
+                return;
+              for (const c of value.normalize("NFC")) typeChar(c);
+            }}
+            onFocus={() => {
+              if (touch) setNative(true);
+            }}
+            onBlur={(e) => {
+              if (touch) setNative(false);
+              if (
+                !e.relatedTarget?.closest?.(".race-tools") &&
+                !touch &&
+                !document.hidden &&
+                !state.current.finished &&
+                !state.current.paused
+              )
+                pause();
+            }}
+            tabIndex={0}
+          />
+          <div className="typing-progress">
+            <i style={{ width: `${(cursor / text.length) * 100}%` }} />
+          </div>
         </div>
-        <textarea
-          ref={input}
-          className="typing-input"
-          aria-label={t.ready}
-          autoComplete="off"
-          autoCapitalize="off"
-          autoCorrect="off"
-          inputMode="text"
-          spellCheck={false}
-          onKeyDown={handleKey}
-          onPaste={(e) => e.preventDefault()}
-          onDrop={(e) => e.preventDefault()}
-          onCompositionStart={() => { composing.current = true; }}
-          onCompositionEnd={(e) => {
-            composing.current = false;
-            for (const c of (e.data || e.target.value).normalize("NFC")) typeChar(c);
-            e.target.value = "";
-          }}
-          onChange={(e) => {
-            if (composing.current || e.nativeEvent.isComposing) return;
-            const value = e.target.value;
-            e.target.value = "";
-            if (["insertFromPaste", "insertFromDrop", "insertReplacementText"].includes(e.nativeEvent.inputType)) return;
-            for (const c of value.normalize("NFC")) typeChar(c);
-          }}
-          onBlur={() => {
-            if (
-              !touch &&
-              !document.hidden &&
-              !state.current.finished &&
-              !state.current.paused
-            )
-              pause();
-          }}
-          tabIndex={0}
-        />
-        <div className="typing-progress">
-          <i style={{ width: `${(cursor / text.length) * 100}%` }} />
-        </div>
-      </div>
-      <div className="game-keyboard-hint"><VirtualKeyboard layout={settings.layout} expected={text[cursor]} t={t} /></div>
-      <TouchKeyboard layout={settings.layout} lang={settings.textLang} onType={typeChar} />
-      <div className="game-bottom">
-        <span>
-          <ShieldCheck size={14} />
-          {t.savedNotice}
-        </span>
-        <span>Esc · {t.pause}</span>
+        {touch ? (
+          !native && (
+            <TouchKeyboard
+              layout={settings.layout}
+              lang={settings.textLang}
+              t={t}
+              expected={text[cursor]}
+              onType={typeChar}
+            />
+          )
+        ) : (
+          <div className="game-keyboard-hint">
+            <KeyboardGuide
+              layout={settings.layout}
+              expected={text[cursor]}
+              t={t}
+            />
+          </div>
+        )}
       </div>
       {paused && !leave && (
         <div className="modal-overlay game-modal">
@@ -574,6 +816,7 @@ export default function App() {
     [custom, setCustom] = useState(""),
     [useCustom, setUseCustom] = useState(false),
     [audioStarted, setAudioStarted] = useState(false);
+  const screen = useFullScreen(!!activeLesson);
   const audio = useRef(null),
     toastTimer = useRef(null),
     fileInput = useRef(null),
@@ -808,7 +1051,10 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div
+      className={`app-shell${activeLesson ? " playing" : ""}${screen.mode ? " expanded" : ""}`}
+      data-screen={screen.mode || undefined}
+    >
       <aside className="sidebar">
         <a
           className="brand"
@@ -937,7 +1183,10 @@ export default function App() {
             result ? (
               <div className={`result-page theme-${activeLesson.worldId}`}>
                 <div className="result-art">
-                  <WorldArt world={activeLesson.worldId} id="result" />
+                  <Scene world={activeLesson.worldId} preview="result" />
+                </div>
+                <div className="race-tools result-screen">
+                  <ScreenButton screen={screen} t={t} />
                 </div>
                 <div className="result-content">
                   <span className="eyebrow">
@@ -946,6 +1195,16 @@ export default function App() {
                   <Stars count={result.stars} large />
                   <h1>{result.stars ? t.finishTitle : t.retryTitle}</h1>
                   <p>{result.stars ? t.finishCopy : t.retryCopy}</p>
+                  <div className="result-rewards">
+                    <span>
+                      <Gem size={17} />
+                      {result.gems} {t.gems}
+                    </span>
+                    <span>
+                      <Flame size={17} />
+                      {t.bestCombo} {result.bestCombo}
+                    </span>
+                  </div>
                   <div className="result-metrics">
                     <div>
                       <Zap size={18} />
@@ -1036,6 +1295,8 @@ export default function App() {
                   setActiveLesson(null);
                   setPage("adventure");
                 }}
+                screen={screen}
+                toggleMusic={toggleMusic}
                 audioUnlock={unlockAudio}
               />
             )
@@ -1061,14 +1322,14 @@ export default function App() {
                 </div>
                 <div className="hero-grid">
                   <div className="hero-card">
-                    <WorldArt world="forest" id="hero" />
+                    <Scene world={nextLesson.worldId} preview="hero" />
                     <div className="hero-shade" />
                     <div className="hero-content">
                       <span className="hero-label">
                         <span>✦</span>
                         {s.uiLang === "tr"
-                          ? "ON PARMAK YAZMA MACERASI"
-                          : "A TOUCH-TYPING ADVENTURE"}
+                          ? "3B KLAVYE MACERASI"
+                          : "3D TYPING ADVENTURE"}
                       </span>
                       <h2>
                         {t.headline.split("\n").map((line, i) => (
@@ -1078,14 +1339,7 @@ export default function App() {
                           </React.Fragment>
                         ))}
                       </h2>
-                      <p>
-                        {t.intro.split("\n").map((line, i) => (
-                          <React.Fragment key={i}>
-                            {line}
-                            {i === 0 && <br />}
-                          </React.Fragment>
-                        ))}
-                      </p>
+                      <p>{t.intro.replace("\n", " ")}</p>
                       <button
                         className="button primary"
                         onClick={() => startLesson(nextLesson)}
@@ -1099,7 +1353,8 @@ export default function App() {
                       </span>
                     </div>
                     <div className="hero-coordinate">
-                      01 / 03 <span>—</span> {worldTitle("forest")}
+                      0{1 + Math.floor((nextLesson.id - 1) / 4)} / 03{" "}
+                      <span>—</span> {worldTitle(nextLesson.worldId)}
                     </div>
                   </div>
                   <div className="daily-card">
@@ -1183,7 +1438,7 @@ export default function App() {
                         onClick={() => setWorldOpen(w.id)}
                       >
                         <div className="world-image">
-                          <WorldArt world={w.id} id={w.id} />
+                          <Scene world={w.id} preview="card" />
                           <span
                             className={`world-tag ${!available ? "is-locked" : ""}`}
                           >

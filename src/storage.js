@@ -103,6 +103,8 @@ function sanitizeHistory(value, settings) {
   const numbers = {
     elapsedMs: [0, 86400000],
     characters: [0, 100000],
+    bestCombo: [0, 100000],
+    gems: [0, 20000],
     correct: [0, 100000],
     attempts: [0, 100000],
   };
