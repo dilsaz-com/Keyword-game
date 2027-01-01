@@ -77,6 +77,36 @@ export async function collectAssets(directory) {
   return { manifest, files, config };
 }
 
+export async function ensureDomainRouteExclusion(request) {
+  const path = `/zones/${deployment.zoneId}/workers/routes`;
+  const pattern = `${deployment.hostname}/*`;
+  const routes = (await request({ method: "GET", path })).result;
+  if (!Array.isArray(routes)) throw new Error("Invalid Worker route response");
+  const exact = routes.find((route) => route.pattern === pattern);
+  if (exact) {
+    if (exact.script != null)
+      throw new Error(
+        `Refusing to replace existing route ${pattern} -> ${exact.script}`,
+      );
+    return { pattern, created: false };
+  }
+  const hasWildcard = routes.some((route) => {
+    if (route.script == null) return false;
+    const host = route.pattern.replace(/^https?:\/\//, "").split("/")[0];
+    if (!host.includes("*")) return false;
+    const expression = host
+      .split("*")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*");
+    return new RegExp(`^${expression}$`, "i").test(deployment.hostname);
+  });
+  if (!hasWildcard) return { pattern, created: false, needed: false };
+  // An exclusion lets the custom-domain origin serve static assets rather than
+  // sending this hostname through an unrelated zone-wide wildcard Worker.
+  await request({ method: "POST", path, body: { pattern, script: null } });
+  return { pattern, created: true };
+}
+
 export async function deployAssets(
   bundle,
   request,
@@ -125,7 +155,7 @@ export async function deployAssets(
     path: `${base}/scripts/${deployment.workerName}`,
     body: form,
   });
-  if (attachDomain)
+  if (attachDomain) {
     await request({
       method: "PUT",
       path: `${base}/domains`,
@@ -137,6 +167,8 @@ export async function deployAssets(
         previews_enabled: false,
       },
     });
+    await ensureDomainRouteExclusion(request);
+  }
   return {
     worker: deployment.workerName,
     hostname: deployment.hostname,

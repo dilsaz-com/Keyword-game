@@ -2,6 +2,8 @@
 
 Türkçe ve İngilizce on parmak klavye macerası. Orman, okyanus ve uzayda 12 bölüm; canlı parmak rehberi, üç özgün fon müziği ve tarayıcıda kalıcı ilerleme.
 
+[Oyunu aç](https://keyword.rnxyardim.com) · [GitHub](https://github.com/dilsaz-com/Keyword-game)
+
 ## Başlat
 
 Node.js 20.19+ veya 22.12+ gerekir.
@@ -59,5 +61,7 @@ Veriler **bu tarayıcı ve site adresine özeldir**. Başka cihazla eşitlenmez.
 `npm run build` çıktısı `dist/` klasörüdür. Proje statiktir ve çalışma anında gizli anahtar gerektirmez. Cloudflare’de yeni bir Workers Static Assets uygulaması olarak dağıtılabilir. Yayın hedefi `keyword.rnxyardim.com` için Workers Custom Domain kullanılır; Cloudflare DNS ve TLS bağlamasını yönetir. Kaynak koduna API anahtarı veya yükleme oturumu jetonu eklemeyin.
 
 Bağlı Cloudflare aracıyla dağıtım yapılmıştır. Aynı dağıtımın REST API ile tekrar edilmesi için `scripts/deploy-cloudflare.mjs` bulunur. Hesap/alan adı hedefleri dosyanın başında yer alır. Yetkili bir ortamda `CLOUDFLARE_API_TOKEN` değişkenini ayarlayıp `node scripts/deploy-cloudflare.mjs --deploy --attach-domain` çalıştırın. `--manifest` yalnızca dosya listesini üretir; `--bundle` dosya içeriklerini içeren yükleme paketini üretir. Jetonlar pakete veya depoya yazılmaz. CLI tercih edilirse yeni Cloudflare projelerinde `cf` kullanılır; bu projede Wrangler yapılandırması yoktur.
+
+Bölgede tüm alt alanları yakalayan başka bir Worker rotası bulunduğundan `keyword.rnxyardim.com/*` için `script: null` istisnası vardır. Bu istisna, özel alan adının kendi statik içeriğini sunmasını sağlar. Dağıtım aracı gerektiğinde yalnızca bu istisnayı oluşturur, mevcut farklı bir hedefi değiştirmeden hata verir ve diğer rotalara dokunmaz.
 
 Önizleme ile alan adı farklı origin olduğundan ilerleme otomatik taşınmaz; JSON yedeği kullanılabilir.
