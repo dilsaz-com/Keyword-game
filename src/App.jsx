@@ -218,17 +218,17 @@ function TouchKeyboard({ layout, lang, onType }) {
   const [symbols, setSymbols] = useState(false);
   const tr = lang === "tr";
   const rows = symbols
-    ? [Array.from("1234567890"), Array.from("!?.,:;-'"), Array.from('"/@#%&()'), Array.from("çğıöşü")]
+    ? [Array.from("1234567890"), Array.from("!?.,:;-'"), Array.from('"/@#%&()'), Array.from("çğıiöşü")]
     : KEYBOARDS[layout].slice(1);
   const press = (char) => {
-    onType(shift ? upper(char, layout) : char);
+    onType(shift ? upper(char, lang === "tr" ? "tr-q" : layout) : char);
     setShift(false);
   };
   return (
     <div className="touch-keyboard" aria-label={tr ? "Dokunmatik klavye" : "Touch keyboard"} onPointerDown={(e) => e.preventDefault()}>
       {rows.map((row, i) => (
         <div className="touch-row" key={i}>
-          {row.map((char) => <button type="button" key={char} onClick={() => press(char)}>{shift ? upper(char, layout) : char}</button>)}
+          {row.map((char) => <button type="button" key={char} onClick={() => press(char)}>{shift ? upper(char, lang === "tr" ? "tr-q" : layout) : char}</button>)}
         </div>
       ))}
       <div className="touch-row touch-controls">
@@ -506,7 +506,7 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
         </div>
       </div>
       <div className="game-keyboard-hint"><VirtualKeyboard layout={settings.layout} expected={text[cursor]} t={t} /></div>
-      <TouchKeyboard layout={settings.layout} lang={settings.uiLang} onType={typeChar} />
+      <TouchKeyboard layout={settings.layout} lang={settings.textLang} onType={typeChar} />
       <div className="game-bottom">
         <span>
           <ShieldCheck size={14} />
