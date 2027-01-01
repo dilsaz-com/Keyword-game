@@ -1,0 +1,15 @@
+{
+  "name": "keyword-adventure",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [
+    {
+      "pattern": "keyword.rnxyardim.com",
+      "custom_domain": true
+    }
+  ]
+}
