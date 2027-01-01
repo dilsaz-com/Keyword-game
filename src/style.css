@@ -3418,3 +3418,14 @@ td:nth-child(2) > small {
     font-size: 5px;
   }
 }
+
+/* Touch input is separate from the physical keyboard training diagram. */
+.touch-keyboard { display: none; }
+@media (any-pointer: coarse) {
+  .game-keyboard-hint { display: none; }
+  .touch-keyboard { display: grid; gap: 5px; margin: 14px auto; max-width: 785px; touch-action: manipulation; user-select: none; }
+  .touch-row { display: flex; justify-content: center; gap: 3px; }
+  .touch-row button { flex: 1; min-width: 0; min-height: 44px; padding: 0; border: 1px solid #49543e; border-radius: 6px; background: #2b3728; color: #e5f2c6; font-size: 15px; touch-action: manipulation; }
+  .touch-row button:active, .touch-row button[aria-pressed="true"] { background: #b8c785; color: #233a25; }
+  .touch-controls .touch-space { flex: 5; }
+}
