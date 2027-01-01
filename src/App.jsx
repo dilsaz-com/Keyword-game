@@ -213,6 +213,33 @@ function VirtualKeyboard({ layout, expected, t }) {
   );
 }
 
+function TouchKeyboard({ layout, lang, onType }) {
+  const [shift, setShift] = useState(false);
+  const [symbols, setSymbols] = useState(false);
+  const tr = lang === "tr";
+  const rows = symbols
+    ? [Array.from("1234567890"), Array.from("!?.,:;-'"), Array.from('"/@#%&()'), Array.from("çğıöşü")]
+    : KEYBOARDS[layout].slice(1);
+  const press = (char) => {
+    onType(shift ? upper(char, layout) : char);
+    setShift(false);
+  };
+  return (
+    <div className="touch-keyboard" aria-label={tr ? "Dokunmatik klavye" : "Touch keyboard"} onPointerDown={(e) => e.preventDefault()}>
+      {rows.map((row, i) => (
+        <div className="touch-row" key={i}>
+          {row.map((char) => <button type="button" key={char} onClick={() => press(char)}>{shift ? upper(char, layout) : char}</button>)}
+        </div>
+      ))}
+      <div className="touch-row touch-controls">
+        <button type="button" aria-pressed={shift} onClick={() => setShift(!shift)}>⇧</button>
+        <button type="button" aria-pressed={symbols} onClick={() => setSymbols(!symbols)}>{symbols ? "ABC" : "123"}</button>
+        <button type="button" className="touch-space" onClick={() => press(" ")}>{tr ? "Boşluk" : "Space"}</button>
+      </div>
+    </div>
+  );
+}
+
 function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
   const [cursor, setCursor] = useState(0),
     [attempts, setAttempts] = useState(0),
@@ -232,6 +259,8 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
     }),
     flash = useRef(null),
     current = useRef(null);
+  const touch = useRef(window.matchMedia("(any-pointer: coarse)").matches).current;
+  const composing = useRef(false);
   const text = Array.from(lesson.text);
   const elapsedNow = () =>
     state.current.accum +
@@ -253,7 +282,7 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
       state.current.start = performance.now();
     setPaused(false);
     audioUnlock();
-    setTimeout(() => input.current?.focus(), 0);
+    if (!touch) setTimeout(() => input.current?.focus(), 0);
   }
   function typeChar(char) {
     const s = state.current;
@@ -285,7 +314,7 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
     }
   }
   useEffect(() => {
-    input.current?.focus();
+    if (!touch) input.current?.focus();
     const tick = setInterval(() => {
       if (!state.current.finished && !state.current.paused)
         setElapsed(elapsedNow());
@@ -316,7 +345,7 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
     }
     if (e.getModifierState) setCaps(e.getModifierState("CapsLock"));
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.isComposing) return;
+    if (e.isComposing || composing.current || e.keyCode === 229) return;
     if (e.key === "Backspace") {
       e.preventDefault();
       return;
@@ -442,19 +471,28 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
           aria-label={t.ready}
           autoComplete="off"
           autoCapitalize="off"
+          autoCorrect="off"
+          inputMode="text"
           spellCheck={false}
           onKeyDown={handleKey}
           onPaste={(e) => e.preventDefault()}
           onDrop={(e) => e.preventDefault()}
+          onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={(e) => {
-            for (const c of e.data) typeChar(c);
+            composing.current = false;
+            for (const c of (e.data || e.target.value).normalize("NFC")) typeChar(c);
             e.target.value = "";
           }}
           onChange={(e) => {
-            if (!e.nativeEvent.isComposing) e.target.value = "";
+            if (composing.current || e.nativeEvent.isComposing) return;
+            const value = e.target.value;
+            e.target.value = "";
+            if (["insertFromPaste", "insertFromDrop", "insertReplacementText"].includes(e.nativeEvent.inputType)) return;
+            for (const c of value.normalize("NFC")) typeChar(c);
           }}
           onBlur={() => {
             if (
+              !touch &&
               !document.hidden &&
               !state.current.finished &&
               !state.current.paused
@@ -467,7 +505,8 @@ function TypingGame({ lesson, settings, t, onComplete, onExit, audioUnlock }) {
           <i style={{ width: `${(cursor / text.length) * 100}%` }} />
         </div>
       </div>
-      <VirtualKeyboard layout={settings.layout} expected={text[cursor]} t={t} />
+      <div className="game-keyboard-hint"><VirtualKeyboard layout={settings.layout} expected={text[cursor]} t={t} /></div>
+      <TouchKeyboard layout={settings.layout} lang={settings.uiLang} onType={typeChar} />
       <div className="game-bottom">
         <span>
           <ShieldCheck size={14} />
