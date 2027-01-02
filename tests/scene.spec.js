@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { getLessons } from "../src/curriculum.js";
 import { defaultData } from "../src/storage.js";
+import { FREE_PLAY_WORLDS } from "../src/freePlay.js";
 
 const levels = getLessons("tr-q", "tr");
 
@@ -207,4 +208,133 @@ test("long Turkish text keeps the active key in view across chunks and resize", 
   await expect(page.locator(".result-rewards")).toContainText(
     String(text.length),
   );
+});
+
+test("all free-play worlds are playable, unlocked, and preserve saved progress", async ({
+  page,
+}) => {
+  const initial = defaultData();
+  initial.settings.music = false;
+  initial.settings.textLang = "en";
+  initial.settings.layout = "en-q";
+  initial.results["tr-q:tr:1"] = { stars: 3, wpm: 31, accuracy: 100 };
+  initial.history.push({
+    date: "2026-03-04",
+    wpm: 31,
+    accuracy: 100,
+    lessonId: 1,
+    stars: 3,
+    duration: 45000,
+    layout: "tr-q",
+    textLang: "tr",
+    worldId: "forest",
+  });
+  await page.addInitScript(
+    (data) => localStorage.setItem("keyword:v1", JSON.stringify(data)),
+    initial,
+  );
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Serbest Oyun", exact: true }).click();
+  await expect(page.locator(".free-game-card")).toHaveCount(6);
+
+  for (const game of FREE_PLAY_WORLDS) {
+    const card = page.getByRole("button", { name: new RegExp(game.title.tr) });
+    await expect(card).toBeEnabled();
+    await card.click();
+    const scene = page.locator(".race-canvas");
+    await expect(scene).toHaveAttribute("data-world", game.id);
+    await expect
+      .poll(() =>
+        scene.evaluate((canvas) => {
+          const pixel = canvas
+            .getContext("2d")
+            .getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+          return pixel[0] + pixel[1] + pixel[2];
+        }),
+      )
+      .toBeGreaterThan(0);
+    await expect(page.locator(".race-title h1")).toHaveText(game.title.tr);
+    await page.locator(".typing-input").focus();
+    await page.keyboard.type(game.text.en, { delay: 10 });
+    await expect(
+      page.getByRole("heading", { name: "Harika bir adım daha!" }),
+    ).toBeVisible();
+    await expect(page.locator(".result-art canvas")).toHaveAttribute(
+      "data-world",
+      game.id,
+    );
+    await expect
+      .poll(() =>
+        page.evaluate(() => JSON.parse(localStorage.getItem("keyword:v1"))),
+      )
+      .toMatchObject({
+        results: { "tr-q:tr:1": { stars: 3, wpm: 31, accuracy: 100 } },
+      });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem("keyword:v1")).history.at(-1)
+              ?.worldId,
+        ),
+      )
+      .toBe(game.id);
+    const saved = await page.evaluate(() =>
+      JSON.parse(localStorage.getItem("keyword:v1")),
+    );
+    expect(saved.history.at(-1)).toMatchObject({
+      worldId: game.id,
+      mode: "free-play",
+      title: game.title.tr,
+      accuracy: 100,
+      bestCombo: game.text.en.length,
+    });
+    await page.locator(".result-actions .primary").click();
+    await expect(page.locator(".free-game-card")).toHaveCount(6);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() =>
+      page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+    )
+    .toBe(true);
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("keyword:v1")),
+  );
+  expect(saved.history).toHaveLength(7);
+  expect(saved.results["tr-q:tr:1"]).toMatchObject({
+    stars: 3,
+    wpm: 31,
+    accuracy: 100,
+  });
+  expect(errors).toEqual([]);
+});
+
+test("free play follows the selected English interface and practice language", async ({
+  page,
+}) => {
+  const initial = defaultData();
+  initial.settings.uiLang = "en";
+  initial.settings.textLang = "en";
+  initial.settings.layout = "en-q";
+  initial.settings.music = false;
+  await page.addInitScript(
+    (data) => localStorage.setItem("keyword:v1", JSON.stringify(data)),
+    initial,
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: "Free Play", exact: true }).click();
+  await expect(page.locator(".free-game-card")).toHaveCount(6);
+  await page.getByRole("button", { name: /Snow Adventure/ }).click();
+  await expect(page.locator(".race-title h1")).toHaveText("Snow Adventure");
+  await expect(page.locator(".race-canvas")).toHaveAttribute(
+    "data-world",
+    "snow",
+  );
+  await page.locator(".typing-input").focus();
+  await page.keyboard.type("I glide");
+  await expect(page.locator(".typed")).toHaveCount(7);
 });

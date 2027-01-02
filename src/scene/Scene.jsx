@@ -3,6 +3,13 @@ import { view, EVERY } from "./view.js";
 import { paintSky } from "./sky.js";
 import { course, atmosphere } from "./terrain.js";
 import { actors } from "./actors.js";
+import {
+  freeActors,
+  freeAtmosphere,
+  freeCourse,
+  isFreeWorld,
+  paintFreeSky,
+} from "./freeWorlds.js";
 
 // Keep animation out of React's input and score updates. Map previews render
 // just once. Stop requesting frames at rest, on pause and in hidden tabs.
@@ -28,9 +35,15 @@ function mount(canvas, world, preview, total) {
     quality = 1;
   function draw() {
     ctx.drawImage(sky, 0, 0);
-    const path = course(v, world, position);
-    atmosphere(v, world, time);
-    actors(v, world, position, total, path, time, energy, reward, combo);
+    if (isFreeWorld(world)) {
+      const path = freeCourse(v, world, position);
+      freeAtmosphere(v, world, time);
+      freeActors(v, world, position, total, path, time, energy, reward, combo);
+    } else {
+      const path = course(v, world, position);
+      atmosphere(v, world, time);
+      actors(v, world, position, total, path, time, energy, reward, combo);
+    }
   }
   function resize() {
     const w = canvas.clientWidth,
@@ -46,13 +59,15 @@ function mount(canvas, world, preview, total) {
     canvas.height = sky.height = height;
     const center = hero ? 0.745 : 0.5;
     v = view(ctx, center);
-    paintSky(view(sky.getContext("2d", { alpha: false }), center), world);
+    const skyView = view(sky.getContext("2d", { alpha: false }), center);
+    if (isFreeWorld(world)) paintFreeSky(skyView, world);
+    else paintSky(skyView, world);
     if (visible && !frame && !document.hidden) draw();
   }
   function tick(now) {
     frame = 0;
     const delta = now - last;
-    if (delta >= (mobile.matches ? 31 : 15) || !last) {
+    if (delta >= 15 || !last) {
       const dt = last ? Math.min(0.064, delta / 1000) : 1 / 60;
       // Scale down once after sustained slow frames. Do not adapt on the
       // initial frame of a new input or a tab returning to the foreground.

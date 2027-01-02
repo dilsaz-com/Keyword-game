@@ -9,6 +9,7 @@ import {
   Keyboard,
   BarChart3,
   BookOpen,
+  Gamepad2,
   Settings,
   Volume2,
   VolumeX,
@@ -50,8 +51,19 @@ import {
   scoreResult,
 } from "./curriculum.js";
 import { loadData, saveData, sanitizeData } from "./storage.js";
+import { FREE_PLAY_WORLDS, getFreePlayGame } from "./freePlay.js";
 
-const WORLD_ICONS = { forest: Leaf, ocean: Waves, space: Orbit };
+const WORLD_ICONS = {
+  forest: Leaf,
+  ocean: Waves,
+  space: Orbit,
+  neon: Zap,
+  dinosaur: Leaf,
+  pirate: Compass,
+  candy: Sparkles,
+  magic: Orbit,
+  snow: Waves,
+};
 const FINGER_COLORS = [
   "#d6a48d",
   "#d9ba75",
@@ -453,17 +465,20 @@ function TypingGame({
       if (s.cursor === text.length) {
         s.finished = true;
         const duration = Math.max(1000, elapsedNow());
-        onComplete({
-          ...scoreResult({
-            correct: text.length,
-            attempts: s.attempts,
-            elapsedMs: duration,
-          }),
-          duration,
-          characters: text.length,
-          bestCombo: s.best,
-          gems: Math.floor(text.length / EVERY),
-        });
+        onComplete(
+          {
+            ...scoreResult({
+              correct: text.length,
+              attempts: s.attempts,
+              elapsedMs: duration,
+            }),
+            duration,
+            characters: text.length,
+            bestCombo: s.best,
+            gems: Math.floor(text.length / EVERY),
+          },
+          lesson,
+        );
       }
     } else {
       s.combo = 0;
@@ -536,9 +551,9 @@ function TypingGame({
     return () => window.removeEventListener("keydown", hardware);
   });
   const gems = Math.floor(cursor / EVERY);
-  const worldName = WORLDS.find((w) => w.id === lesson.worldId)?.name[
-    settings.uiLang
-  ];
+  const worldName =
+    [...WORLDS, ...FREE_PLAY_WORLDS].find((w) => w.id === lesson.worldId)
+      ?.name?.[settings.uiLang] || lesson.title[settings.uiLang];
   return (
     <div
       ref={area}
@@ -839,24 +854,28 @@ export default function App() {
     dailyTime = todayHistory.reduce((n, h) => n + (h.duration || 0), 0),
     dailyPct = Math.min(100, (dailyTime / 300000) * 100);
   const world = activeLesson?.worldId || worldOpen || nextLesson.worldId;
+  const musicWorld =
+    {
+      neon: "space",
+      dinosaur: "forest",
+      pirate: "ocean",
+      candy: "forest",
+      magic: "space",
+      snow: "ocean",
+    }[world] || world;
   function notify(message) {
     setToast(message);
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(""), 4500);
   }
   function update(fn) {
-    setData((old) => {
-      const next = fn(old);
-      dataRef.current = next;
-      return next;
-    });
+    const next = fn(dataRef.current);
+    dataRef.current = next;
+    setData(next);
+    if (!saveData(next)) notify(t.storageError);
   }
   const setSetting = (key, value) =>
     update((old) => ({ ...old, settings: { ...old.settings, [key]: value } }));
-  useEffect(() => {
-    dataRef.current = data;
-    if (!saveData(data)) notify(t.storageError);
-  }, [data]);
   useEffect(() => {
     document.documentElement.lang = s.uiLang;
     document.title = `KEYWORD — ${t.tagline}`;
@@ -913,7 +932,7 @@ export default function App() {
       audio.current.preload = "none";
     }
     const a = audio.current;
-    const src = `/audio/${world}.mp3`;
+    const src = `/audio/${musicWorld}.mp3`;
     if (a.getAttribute("src") !== src) {
       a.src = src;
       a.load();
@@ -922,7 +941,7 @@ export default function App() {
     if (s.music && audioStarted && !document.hidden && !result)
       a.play().catch(() => {});
     else a.pause();
-  }, [world, s.music, s.volume, audioStarted, result]);
+  }, [musicWorld, s.music, s.volume, audioStarted, result]);
   useEffect(() => {
     const change = () => {
       if (document.hidden) audio.current?.pause();
@@ -959,9 +978,14 @@ export default function App() {
   function startLesson(lesson) {
     setWorldOpen(null);
     setResult(null);
-    setActiveLesson(lesson);
+    setActiveLesson({ ...lesson, returnPage: lesson.returnPage || page });
     unlockAudio();
     window.scrollTo({ top: 0, behavior: "instant" });
+  }
+  function leaveLesson() {
+    setActiveLesson(null);
+    setResult(null);
+    setPage(activeLesson?.returnPage || "adventure");
   }
   function goPage(next) {
     if (activeLesson) return;
@@ -970,28 +994,32 @@ export default function App() {
     setResult(null);
     window.scrollTo({ top: 0, behavior: "instant" });
   }
-  function complete(metrics) {
+  function complete(metrics, completedLesson = activeLesson) {
     const now = new Date().toISOString();
     update((old) => {
       const next = {
         ...old,
-        lastPlayed: activeLesson.id
-          ? keyFor(s, activeLesson.id)
+        lastPlayed: completedLesson.id
+          ? keyFor(s, completedLesson.id)
           : old.lastPlayed,
         history: [
           ...old.history,
           {
             ...metrics,
             date: now,
-            lessonId: activeLesson.id || 0,
-            worldId: activeLesson.worldId,
+            lessonId: completedLesson.id || 0,
+            worldId: completedLesson.worldId,
+            mode:
+              completedLesson.mode ||
+              (completedLesson.id ? "lesson" : "practice"),
+            title: completedLesson.title[s.uiLang],
             layout: s.layout,
             textLang: s.textLang,
           },
         ].slice(-200),
       };
-      if (activeLesson.id) {
-        const key = keyFor(s, activeLesson.id),
+      if (completedLesson.id) {
+        const key = keyFor(s, completedLesson.id),
           previous = old.results[key];
         next.results = {
           ...old.results,
@@ -1040,7 +1068,10 @@ export default function App() {
     }
   }
   const unlocked = (id) => id === 1 || !!data.results[keyFor(s, id - 1)]?.stars;
-  const worldTitle = (id) => WORLDS.find((w) => w.id === id)?.name[s.uiLang];
+  const worldTitle = (id) => {
+    const world = [...WORLDS, ...FREE_PLAY_WORLDS].find((w) => w.id === id);
+    return (world?.name || world?.title)?.[s.uiLang];
+  };
   let streak = 0;
   const days = new Set(data.history.map((h) => localDay(h.date)));
   const day = new Date();
@@ -1078,6 +1109,7 @@ export default function App() {
         <nav>
           {[
             ["adventure", Compass, t.adventure],
+            ["free-play", Gamepad2, t.freePlay],
             ["practice", Keyboard, t.practice],
             ["stats", BarChart3, t.stats],
             ["guide", BookOpen, t.guide],
@@ -1132,10 +1164,14 @@ export default function App() {
             <span>KEYWORD</span>
             <ChevronRight size={13} />
             {activeLesson
-              ? activeLesson.id
-                ? worldTitle(activeLesson.worldId)
-                : t.freeLabel
-              : t[page]}
+              ? activeLesson.mode === "free-play"
+                ? t.freePlay
+                : activeLesson.id
+                  ? worldTitle(activeLesson.worldId)
+                  : t.freeLabel
+              : page === "free-play"
+                ? t.freePlay
+                : t[page]}
           </div>
           <div className="topbar-actions">
             <div className="language-switch" aria-label={t.uiLanguage}>
@@ -1244,14 +1280,7 @@ export default function App() {
                         <ArrowRight size={17} />
                       </button>
                     ) : (
-                      <button
-                        className="button primary"
-                        onClick={() => {
-                          setResult(null);
-                          setActiveLesson(null);
-                          setPage("adventure");
-                        }}
-                      >
+                      <button className="button primary" onClick={leaveLesson}>
                         {t.back}
                         <ArrowRight size={17} />
                       </button>
@@ -1268,14 +1297,7 @@ export default function App() {
                       {t.restart}
                     </button>
                   </div>
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      setActiveLesson(null);
-                      setResult(null);
-                      setPage("adventure");
-                    }}
-                  >
+                  <button className="text-button" onClick={leaveLesson}>
                     {t.back}
                   </button>
                   <p className="saved-inline">
@@ -1291,10 +1313,7 @@ export default function App() {
                 settings={s}
                 t={t}
                 onComplete={complete}
-                onExit={() => {
-                  setActiveLesson(null);
-                  setPage("adventure");
-                }}
+                onExit={leaveLesson}
                 screen={screen}
                 toggleMusic={toggleMusic}
                 audioUnlock={unlockAudio}
@@ -1592,6 +1611,58 @@ export default function App() {
                 {t.localDetail}
               </div>
             </div>
+          ) : page === "free-play" ? (
+            <div className="content-page free-play-page">
+              <div className="eyebrow">
+                <Gamepad2 size={15} />
+                {t.freePlay}
+              </div>
+              <h1>{t.freePlay}</h1>
+              <p className="page-description">{t.freePlayIntro}</p>
+              <section className="free-play-grid" aria-label={t.freePlay}>
+                {FREE_PLAY_WORLDS.map((game, index) => {
+                  const Icon = WORLD_ICONS[game.id];
+                  return (
+                    <button
+                      type="button"
+                      key={game.id}
+                      className={`free-game-card world-card theme-${game.id}`}
+                      aria-label={`${game.title[s.uiLang]} · ${t.freeUnlocked}`}
+                      onClick={() =>
+                        startLesson(getFreePlayGame(game.id, s.textLang))
+                      }
+                    >
+                      <div className="world-image">
+                        <Scene world={game.id} preview="card" />
+                        <span className="world-tag">
+                          <Icon size={12} />
+                          {t.freeUnlocked}
+                        </span>
+                        <span className="world-number">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                      </div>
+                      <div className="world-info">
+                        <div className="world-title">
+                          <h3>{game.title[s.uiLang]}</h3>
+                          <span className="world-arrow">
+                            <ArrowRight size={17} />
+                          </span>
+                        </div>
+                        <p>{game.description[s.uiLang]}</p>
+                        <div className="world-footer">
+                          <span>{game.focus[s.uiLang]}</span>
+                          <span className="free-game-start">
+                            {t.start}
+                            <Play size={12} />
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </section>
+            </div>
           ) : page === "stats" ? (
             <div className="content-page">
               <div className="eyebrow">
@@ -1684,9 +1755,11 @@ export default function App() {
                                   )}
                                 </td>
                                 <td>
-                                  {h.lessonId
-                                    ? `${t.lesson} ${h.lessonId}`
-                                    : t.freeLabel}
+                                  {h.mode === "free-play" && h.title
+                                    ? h.title
+                                    : h.lessonId
+                                      ? `${t.lesson} ${h.lessonId}`
+                                      : t.freeLabel}
                                   <small>
                                     {h.layout.toUpperCase()} ·{" "}
                                     {h.textLang.toUpperCase()}

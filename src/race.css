@@ -89,6 +89,125 @@
   --seam: #564d71;
   background: linear-gradient(120deg, #211e3c, #110f24);
 }
+.game-page.theme-neon {
+  --layer: #19192b;
+  --accent: #55f2f2;
+  --keys: #292841;
+  --seam: #4a3b61;
+  background: linear-gradient(120deg, #20152f, #101929);
+}
+.game-page.theme-dinosaur {
+  --layer: #203125;
+  --accent: #b7ec69;
+  --keys: #314836;
+  --seam: #4c6542;
+  background: linear-gradient(120deg, #284532, #142720);
+}
+.game-page.theme-pirate {
+  --layer: #26333a;
+  --accent: #ffd075;
+  --keys: #354752;
+  --seam: #58636a;
+  background: linear-gradient(120deg, #293e50, #17242c);
+}
+.game-page.theme-candy {
+  --layer: #39283e;
+  --accent: #ff9bd5;
+  --keys: #4a354e;
+  --seam: #71506c;
+  background: linear-gradient(120deg, #4a2946, #261d35);
+}
+.game-page.theme-magic {
+  --layer: #2a2545;
+  --accent: #c9a8ff;
+  --keys: #383253;
+  --seam: #5e5278;
+  background: linear-gradient(120deg, #302653, #18172f);
+}
+.game-page.theme-snow {
+  --layer: #1d3440;
+  --accent: #9deaff;
+  --keys: #2c4653;
+  --seam: #4b6875;
+  background: linear-gradient(120deg, #244559, #142834);
+}
+.free-play-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 19px;
+}
+.free-game-card {
+  display: block;
+  min-height: 0;
+  width: 100%;
+}
+.free-game-card .world-image {
+  width: auto;
+  height: 148px;
+  min-height: 0;
+}
+.free-game-card .world-info {
+  padding: 17px 18px 15px;
+}
+.free-game-card .world-footer {
+  gap: 8px;
+  margin-top: 15px;
+}
+.free-game-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #d7edb4;
+  font-weight: 700;
+}
+.free-game-card.theme-neon {
+  border-color: #3c5264;
+  background: #1b2030;
+}
+.free-game-card.theme-dinosaur {
+  border-color: #3e5739;
+  background: #1d2b22;
+}
+.free-game-card.theme-pirate {
+  border-color: #5e4d3b;
+  background: #252821;
+}
+.free-game-card.theme-candy {
+  border-color: #63415a;
+  background: #2b202c;
+}
+.free-game-card.theme-magic {
+  border-color: #514467;
+  background: #242135;
+}
+.free-game-card.theme-snow {
+  border-color: #3e5863;
+  background: #1b2930;
+}
+.free-game-card.theme-neon .world-arrow,
+.free-game-card.theme-neon .free-game-start {
+  color: #7ff5f4;
+}
+.free-game-card.theme-dinosaur .world-arrow,
+.free-game-card.theme-dinosaur .free-game-start {
+  color: #b7ec69;
+}
+.free-game-card.theme-pirate .world-arrow,
+.free-game-card.theme-pirate .free-game-start {
+  color: #ffd075;
+}
+.free-game-card.theme-candy .world-arrow,
+.free-game-card.theme-candy .free-game-start {
+  color: #ff9bd5;
+}
+.free-game-card.theme-magic .world-arrow,
+.free-game-card.theme-magic .free-game-start {
+  color: #c9a8ff;
+}
+.free-game-card.theme-snow .world-arrow,
+.free-game-card.theme-snow .free-game-start {
+  color: #9deaff;
+}
 .expanded .game-page {
   max-width: none;
   position: fixed;
@@ -475,6 +594,41 @@
   gap: 6px;
 }
 @media (max-width: 760px) {
+  .free-play-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .free-game-card {
+    display: block;
+    min-height: 0;
+  }
+  .free-game-card .world-image {
+    width: auto;
+    height: 112px;
+    min-height: 0;
+  }
+  .free-game-card .world-info {
+    padding: 12px 11px;
+  }
+  .free-game-card .world-title {
+    gap: 6px;
+    margin-bottom: 7px;
+  }
+  .free-game-card .world-title h3 {
+    font-size: 12px;
+  }
+  .free-game-card .world-info > p {
+    font-size: 9px;
+    line-height: 1.55;
+    min-height: 42px;
+  }
+  .free-game-card .world-footer {
+    align-items: flex-start;
+    flex-direction: column;
+    margin-top: 10px;
+    padding-top: 9px;
+    font-size: 8px;
+  }
   .hero-shade {
     background:
       linear-gradient(90deg, #0d2522ee, #11292098 55%, transparent),
